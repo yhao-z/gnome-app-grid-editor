@@ -148,24 +148,43 @@ def normalize(mapping):
             'folders': [[f[0], f[1], list(f[2])] for f in mapping.get('folders', [])]}
 
 
+def _flush(*objects):
+    """GSettings writes are queued in the dconf backend; without a running GLib main loop they
+    must be synced explicitly or a short-lived script exits before the write reaches dconf."""
+    for o in objects:
+        try:
+            o.sync()
+        except Exception:
+            pass
+    ctx = GLib.MainContext.default()
+    for _ in range(20):
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.01)
+
+
 def apply(mapping, settle=1.5, verify=True):
     """Write the mapping to dconf. Folders first, layout last (see module docstring)."""
     mapping = normalize(mapping)
     shell = Gio.Settings.new('org.gnome.shell')
     af = Gio.Settings.new('org.gnome.desktop.app-folders')
+    folder_settings = []
     for fid, name, apps_ in mapping['folders']:
         s = Gio.Settings.new_with_path('org.gnome.desktop.app-folders.folder', BASE + fid + '/')
+        folder_settings.append(s)
         s.set_string('name', name)
         s.set_boolean('translate', False)
         s.set_strv('categories', [])
         s.set_strv('excluded-apps', [])
         s.set_strv('apps', apps_)
     af.set_strv('folder-children', [f[0] for f in mapping['folders']])
+    _flush(af, *folder_settings)
     time.sleep(settle)   # let gnome-shell process apps-changed and re-save its layout
     order = mapping['tiles'] + [f[0] for f in mapping['folders']]
     page = {k: GLib.Variant('a{sv}', {'position': GLib.Variant('i', i)})
             for i, k in enumerate(order)}
     shell.set_value('app-picker-layout', GLib.Variant('aa{sv}', [page]))
+    _flush(shell)
     if not verify:
         return {'ok': True}
     time.sleep(1.0)
@@ -181,9 +200,15 @@ def reset_grid():
     """Remove this tool's footprint: folders + custom layout (stock GNOME behaviour returns)."""
     shell = Gio.Settings.new('org.gnome.shell')
     af = Gio.Settings.new('org.gnome.desktop.app-folders')
+    stale = []
     for fid in af.get_strv('folder-children'):
         s = Gio.Settings.new_with_path('org.gnome.desktop.app-folders.folder', BASE + fid + '/')
         for k in s.props.settings_schema.list_keys():
             s.reset(k)
+        stale.append(s)
+    _flush(*stale)
     af.reset('folder-children')
+    _flush(af)
+    time.sleep(0.5)
     shell.reset('app-picker-layout')
+    _flush(shell)
