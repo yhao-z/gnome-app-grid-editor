@@ -1,0 +1,5 @@
+# per-machine state, never committed
+mapping.json
+mapping.bak.json
+__pycache__/
+*.pyc
