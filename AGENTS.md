@@ -120,9 +120,12 @@ The UI replaces a broken `<img>` with the first character of the app name.
   centre and inserts before/after by `dy`/`dx`; `endDrag()` swaps the placeholder back.
   Zones: `[data-zone="hot"]`, `[data-zone="folder:<fid>"]`, `[data-zone="tray"]`. Drop outside any
   zone restores the original slot.
-* i18n: all strings live in the `LANGS = {zh:{...}, en:{...}}` dict; language =
-  `?lang=` param → `navigator.language` startsWith `zh` → en. `title`, headers and the `<html lang>`
-  are set from `T` at the bottom of the script. Add new strings to **both** dicts.
+* i18n: all strings live in the `LANGS = {zh:{...}, en:{...}}` dict. Language resolution
+  (`detectLang()`): `?lang=zh*|en*` → else any entry of `navigator.languages` starting with `zh`
+  → zh, **anything else → en** (only these two locales are supported on purpose). `title`, headers
+  and `<html lang>` are set from `T` at the bottom of the script. Add new strings to **both** dicts.
+  `install.sh --init` picks zh folder names when `${LC_ALL:-${LC_MESSAGES:-$LANG}}` starts with `zh`
+  (override with `LANG_CODE=zh|en`).
 * Footer `✕` on a tile = move to *unassigned*. Folder header: rename (input), `‹ ›` reorder, `✕`
   delete (apps → unassigned). "Auto-categorize" replaces the model in memory (unsaved, Reload reverts).
 * After a successful save the code `await load()`s **before** setting the ✓ message
