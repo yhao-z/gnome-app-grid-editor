@@ -153,6 +153,20 @@ install.sh    user-level installer (launcher + optional --init), uninstall.sh re
 docs/         icon.svg + screenshots
 ```
 
+## Troubleshooting · 疑难
+
+* **Clicking the menu entry does nothing.** Check `~/.local/share/appgrid-editor/editor.log`
+  (every start, bind failure and crash is appended there). If the install directory was moved or
+  the launcher still has an old `Exec=` line, run `./install.sh` again — GNOME Shell caches
+  `.desktop` files and only re-reads them on a create/delete in `~/.local/share/applications`
+  (the installer writes the file via temp + `rm` + `mv` for that reason). Logging out and back in
+  always clears the cache.
+* **The browser tab is blank / connection refused.** The server is per-user on `127.0.0.1:8765`;
+  check the log, and make sure nothing else owns that port (the editor then moves to 8766+).
+* A second click while the editor is already running just opens the page again.
+* **旧路径的启动器点了没反应**：看 `~/.local/share/appgrid-editor/editor.log`；如果装完挪过目录，
+  再跑一次 `./install.sh`（GNOME Shell 会缓存 .desktop，必须删了重建才会重读），或者注销重登。
+
 ## Compatibility notes · 兼容性说明
 
 * Page capacity is read as 24 (6×4, the mode GNOME picks on 16:9 screens) and the folder dialog as

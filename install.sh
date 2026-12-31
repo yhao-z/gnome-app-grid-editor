@@ -17,7 +17,10 @@ cp "$SRC/core.py" "$SRC/editor.py" "$SRC/editor.html" "$SRC/reorder.py" "$DEST/"
 icon_src="$SRC/docs/screenshots/icon.png"
 [ -f "$icon_src" ] && cp "$icon_src" "$DEST/icon.png"
 
-cat > "$APPS/appgrid-editor.desktop" <<EOF
+# NOTE: write to a temp name then rm + mv: GNOME Shell caches .desktop entries and only
+# reloads its app list when the directory sees a create/delete, not an in-place overwrite.
+TMPD="$APPS/.appgrid-editor.desktop.tmp"
+cat > "$TMPD" <<EOF
 [Desktop Entry]
 Type=Application
 Name=App Grid Editor
@@ -30,6 +33,8 @@ Terminal=false
 Categories=Utility;Settings;
 StartupNotify=false
 EOF
+rm -f "$APPS/appgrid-editor.desktop"
+mv "$TMPD" "$APPS/appgrid-editor.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" >/dev/null 2>&1 || true
 
 # carry over an existing mapping on re-install / upgrade

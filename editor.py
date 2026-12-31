@@ -232,24 +232,68 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {'error': 'not found'})
 
 
+def already_running(port):
+    """True if our own server answers on 127.0.0.1:port (proxy settings ignored on purpose)."""
+    import urllib.request
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(f'http://{HOST}:{port}/api/ping', timeout=1.5) as r:
+            return json.loads(r.read().decode()).get('ok') is True
+    except Exception:
+        return False
+
+
+def open_browser(url):
+    """Best-effort: try xdg-open, then the webbrowser module. Returns True if something was launched."""
+    import subprocess
+    for cmd in (['xdg-open', url], ['gio', 'open', url]):
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return True
+        except Exception:
+            pass
+    try:
+        return bool(webbrowser.open(url))
+    except Exception:
+        return False
+
+
+LOG = os.path.join(HERE, 'editor.log')
+
+
+def log(msg):
+    try:
+        with open(LOG, 'a', encoding='utf-8') as fh:
+            fh.write(time.strftime('%Y-%m-%d %H:%M:%S  ') + msg + '\n')
+    except Exception:
+        pass
+
+
 def main():
-    srv = None
-    for attempt in range(2):
+    # 1) another copy of us already running? just open the page in a browser.
+    for port in range(PORT, PORT + 8):
+        if already_running(port):
+            log(f'instance already running on port {port}, opening browser')
+            open_browser(f'http://{HOST}:{port}/')
+            return 0
+    # 2) bind the first free port in [8765, 8772]
+    srv, port = None, PORT
+    for port in range(PORT, PORT + 8):
         try:
             ThreadingHTTPServer.allow_reuse_address = True
-            srv = ThreadingHTTPServer((HOST, PORT), Handler)
+            srv = ThreadingHTTPServer((HOST, port), Handler)
             break
-        except OSError:
-            if attempt == 0:
-                # already running: just open the page
-                webbrowser.open(f'http://{HOST}:{PORT}/')
-                return 0
-            print('port is busy, giving up', file=sys.stderr)
-            return 1
-    url = f'http://{HOST}:{PORT}/'
+        except OSError as e:
+            log(f'bind 127.0.0.1:{port} failed: {e}')
+    if srv is None:
+        log('no free port, giving up')
+        return 1
+    url = f'http://{HOST}:{port}/'
+    log(f'started pid={os.getpid()} url={url}')
     print(f'App Grid Editor running at {url}  (Ctrl+C to quit)')
     if '--no-open' not in sys.argv:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.4, lambda: open_browser(url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -260,4 +304,11 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:
+        import traceback
+        log('crash:\n' + traceback.format_exc())
+        raise
