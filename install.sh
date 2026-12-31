@@ -44,7 +44,8 @@ fi
 
 if [ ! -f "$DEST/mapping.json" ]; then
   echo "→ no mapping.json yet, generating a first-pass layout from .desktop Categories"
-  "$PY" "$DEST/reorder.py" --init --lang "${LANG_CODE:-en}" || true
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in zh*) LOC_LANG=zh ;; *) LOC_LANG=en ;; esac
+  "$PY" "$DEST/reorder.py" --init --lang "${LANG_CODE:-$LOC_LANG}" || true
 fi
 
 echo

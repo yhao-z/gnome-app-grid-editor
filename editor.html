@@ -131,8 +131,17 @@ const LANGS = {
   },
 };
 const qs = new URLSearchParams(location.search);
-const LANG = qs.get('lang') || ((navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
-const T = LANGS[LANG] || LANGS.en;
+// Language: ?lang=zh|en wins; otherwise any Chinese locale in the browser's language list -> zh, else en.
+function detectLang() {
+  const q = (qs.get('lang') || '').toLowerCase();
+  if (q.startsWith('zh')) return 'zh';
+  if (q.startsWith('en')) return 'en';
+  const list = (navigator.languages && navigator.languages.length)
+    ? navigator.languages : [navigator.language || 'en'];
+  return list.some(l => String(l).toLowerCase().startsWith('zh')) ? 'zh' : 'en';
+}
+const LANG = detectLang();
+const T = LANGS[LANG];
 let model = null, total = 0, maxPage = 24, maxFolder = 9;
 const nameCache = {};
 const nameOf = id => nameCache[id] || id.replace(/\.desktop$/, '');
